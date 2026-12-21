@@ -9,20 +9,20 @@ tags:
   - "LLMOps"
   - "System Design"
   - "Production AI"
-date: "2026-12-20"
+date: "2026-12-21"
 coverImage: "/blog/ai-engineering-sse-streaming-disconnects-the-100-s.png"
 ---
 
-🚨 Production Alert: Our LLM streaming was dropping mid-response. Users saw incomplete answers, and we were chasing ghosts. The culprit? A silent 100-second timeout.
+🚨 Production Alert: Our LLM streaming app was randomly dropping connections. Users reported "AI failed" errors, but logs showed nothing. Chaos.
 
-💥 The tutorial code for Server-Sent Events (SSE) streaming from LLMs works beautifully in a dev environment. You get your tokens, the connection stays open. But push it to production with real users, variable latency, or longer responses, and it crumbles. We blamed LLM generation speed, client-side JS, anything but the infrastructure.
+💥 We built a slick SSE streaming experience, just like the tutorials. It worked perfectly in dev. Then, under load, it started failing silently. The problem? The "standard" SSE setup is naive.
 
-🔬 The trap is in the cloud proxies. Load balancers (AWS ALB, Cloudflare, etc.) have default idle timeouts, often around 60-100 seconds. SSE is a persistent HTTP connection. If the LLM takes too long to generate the next chunk of text, or network latency spikes, the proxy thinks the connection is dead and closes it. The LLM is still generating, but the pipe is cut.
+🔬 The trap: Cloud proxies (ALB, Cloudflare, Nginx) have default idle timeouts, often around 60-100 seconds. If your LLM takes a bit longer to generate the next token, the proxy thinks the connection is dead and cuts it. Your client sees a broken stream, not a proxy timeout.
 
-🛠️ The fix: A simple heartbeat mechanism. Our backend now periodically sends a special SSE event (e.g., `event: heartbeat\ndata: {}\n\n`) to the client. This "pings" the proxy, resetting the idle timer. The client-side SSE handler is updated to simply ignore these heartbeat events, treating only actual content events as part of the LLM response.
+🛠️ The fix: We implemented a simple SSE heartbeat. The backend periodically sends a special `event: heartbeat\ndata: {}\n\n` comment. This keeps the proxy's idle timer reset. The client just ignores these heartbeats. Crucial: ensure your client-side SSE handler can gracefully ignore these.
 
-💡 Engineer Takeaway: Assume your infrastructure has hidden timeouts. For persistent connections like SSE, proactively manage them with keep-alives.
+💡 Engineer Takeaway: Never assume your LLM stream is a direct client-to-server connection. Always account for intermediary network infrastructure and its timeouts.
 
-💬 How are you handling proxy timeouts and persistent connections in your LLM streaming pipelines?
+💬 How are you keeping your LLM SSE streams alive in production? What other proxy gotchas have you hit?
 
 #AIEngineering #LLMOps #ProductionAI #SystemDesign #SoftwareEngineering #MachineLearning
