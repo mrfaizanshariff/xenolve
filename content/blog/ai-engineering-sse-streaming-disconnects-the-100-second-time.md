@@ -9,32 +9,22 @@ tags:
   - "LLMOps"
   - "System Design"
   - "Production AI"
-date: "2026-12-22"
+date: "2026-12-23"
 coverImage: "/blog/ai-engineering-sse-streaming-disconnects-the-100-s.png"
 ---
 
-🚨 The 100-Second Timeout Trap: My SSE Streaming Nightmare
+🚨 Production Alert: LLM Streaming Just Died. Again.
 
-Ever had your LLM streaming responses just… stop? Mid-sentence? Users frustrated, support tickets piling up. We blamed network flakiness, LLM latency, the usual suspects. Turns out, it was a silent killer hiding in plain sight: cloud proxy timeouts.
+We've all been there. Your shiny new LLM app, streaming responses beautifully in dev, suddenly starts dropping connections mid-generation in production. Users report "it just stopped working." The immediate suspects? Client-side bugs, LLM latency spikes, or maybe a network blip. Wrong.
 
-💥 The Naive Setup vs The Trap
+💥 The Naive Setup vs The Trap: Tutorials show SSE streaming as simple. You open a connection, the LLM streams tokens. Easy. But this breaks at scale. Long-running LLM generations, especially complex ones, can easily exceed the default idle timeouts of cloud proxies and load balancers.
 
-Tutorials show SSE streaming beautifully. Your LLM generates tokens, sends them, user sees text appear. Works great for a quick demo. But in production, with real users and variable LLM generation times (especially with long contexts or complex prompts), that smooth stream hits a wall.
+🔬 The Root Cause: Most cloud infrastructure (AWS ALB, Cloudflare, etc.) has default HTTP idle timeouts around 60-100 seconds. SSE is a persistent HTTP connection. If your LLM takes longer than this to generate and doesn't send any data, the proxy aggressively closes the connection. The LLM is still working, but the client sees a dead stream.
 
-🔬 The Root Cause
+🛠️ The Battle-Tested Fix: Implement a "heartbeat" mechanism. Your LLM backend periodically sends a tiny, no-op SSE event (e.g., `{"ping": 1678886400}`). This keeps the connection alive. The heartbeat interval MUST be shorter than the shortest idle timeout in your entire infrastructure path. Alternatively, you can try to increase proxy timeouts, but this is often less reliable and harder to manage.
 
-Most cloud load balancers (AWS ALB, Cloudflare, etc.) have default idle timeouts, often around 100 seconds. If your LLM takes longer than that to produce the next chunk of data, the proxy thinks the connection is dead and cuts it. Your LLM is still chugging away, but the user sees nothing. It's not a network issue; it's an infrastructure timeout.
+💡 Engineer Takeaway: Assume infrastructure timeouts are your enemy for long-lived streaming connections. Proactively manage them.
 
-🛠️ The Battle-Tested Fix
-
-We implemented a simple SSE heartbeat. Our backend LLM service now sends a zero-byte SSE event every 60 seconds. This tiny "I'm still here!" signal resets the proxy's idle timer, keeping the connection alive. We also bumped our proxy timeouts to a more generous 300 seconds, but the heartbeat is the critical piece.
-
-💡 Engineer Takeaway
-
-Assume your LLM generation time is variable and potentially longer than default infrastructure timeouts. Build keep-alive mechanisms into your streaming protocols from day one.
-
-💬 Discussion Question
-
-How are you handling long-running LLM streams and infrastructure timeouts in your stack? Any other gotchas you've hit?
+💬 How are you keeping your LLM SSE streams alive in production? What infrastructure timeouts have caught you out?
 
 #AIEngineering #LLMOps #ProductionAI #SystemDesign #SoftwareEngineering #MachineLearning
