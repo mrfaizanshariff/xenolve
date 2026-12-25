@@ -9,20 +9,20 @@ tags:
   - "LLMOps"
   - "System Design"
   - "Production AI"
-date: "2026-12-24"
+date: "2026-12-25"
 coverImage: "/blog/ai-engineering-sse-streaming-disconnects-the-100-s.png"
 ---
 
-🚨 Production Alert: Users reporting incomplete LLM responses, often around the 100-second mark. Not LLM latency, not network flakiness. Something far more insidious.
+🚨 Production Alert: Our LLM streaming app went dark. Not a crash, not an error log, just… silence. Users reported abrupt disconnects mid-response. Panic ensued.
 
-💥 We built beautiful streaming LLM apps with Server-Sent Events (SSE). Tutorials work, prototypes sing. Then, production hits. Users get half a story, then silence. The common culprit? Mistaking LLM generation pauses for connection death.
+💥 We built it like the tutorials: Server-Sent Events (SSE) streaming LLM tokens. Worked perfectly in dev. But in production, behind AWS ALB and Cloudflare? It was a ticking time bomb.
 
-🔬 The trap: Cloud proxies (AWS ALB, Cloudflare, etc.) have default HTTP idle timeouts, often 60-120 seconds. SSE is a persistent stream. If your LLM takes a breath between tokens, or the stream has natural gaps, the proxy thinks the connection is dead and poof – it's gone. Your LLM is still cooking, but the pipe is cut.
+🔬 The culprit: Cloud proxies have idle timeouts (often ~100s). SSE streams can have quiet moments between tokens. The proxy, seeing no activity, silently closes the connection. Our LLM server never knew. The client just got cut off.
 
-🛠️ The fix: Implement a heartbeat. Your LLM backend needs to periodically send a special, non-data SSE event. Think `event: heartbeat\ndata: {}\n\n` every 30-45 seconds. This keeps the proxy happy, the connection alive, and ensures your full streaming response reaches the user.
+🛠️ The fix: A simple SSE heartbeat. Our LLM server now sends a special `event: heartbeat\ndata: {}\n\n` every 30 seconds. This keeps the connection alive, preventing proxy timeouts. The client is trained to ignore these.
 
-💡 Rule of thumb: Assume all long-lived connections behind cloud infrastructure have hidden idle timeouts. Proactively manage them.
+💡 Engineer Takeaway: Never assume long-lived connections are truly long-lived in production. Always account for infrastructure timeouts.
 
-💬 How are you keeping your SSE streams alive in production? Share your strategies!
+💬 How are you keeping your LLM SSE streams alive in production?
 
 #AIEngineering #LLMOps #ProductionAI #SystemDesign #SoftwareEngineering #MachineLearning
